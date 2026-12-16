@@ -21,6 +21,7 @@
 #define DLTTESTROBOTPLUGIN_H
 
 #include <QObject>
+#include <QPointer>
 #include <QTcpServer>
 #include <QTcpSocket>
 
@@ -99,6 +100,8 @@ private slots:
     void disconnected();
 
 private:
+    void sendLine(const QString &text);
+
     QDltFile *dltFile;
     QString errorText;
     QStringList ecuList;
@@ -111,6 +114,8 @@ private:
     QStringList filterEcuId;
     QStringList filterAppId;
     QStringList filterCtxId;
+    QPointer<QTableView> mainTableView;
+    int lastSearchRow;
 
 };
 

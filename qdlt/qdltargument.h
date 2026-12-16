@@ -24,6 +24,7 @@
 
 #include <QString>
 #include <QVariant>
+#include <vector>
 
 #include "qdltbase.h"
 #include "export_rules.h"
@@ -44,7 +45,7 @@ public:
     QDltArgument();
 
     //! The type definition of a DLT message argument.
-    typedef enum { DltTypeInfoUnknown = -2, DltTypeInfoStrg = 0,DltTypeInfoBool,DltTypeInfoSInt,DltTypeInfoUInt, DltTypeInfoFloa, DltTypeInfoRawd, DltTypeInfoTrai, DltTypeInfoUtf8  } DltTypeInfoDef;
+    typedef enum { DltTypeInfoUnknown = -2, DltTypeInfoStrg = 0,DltTypeInfoBool,DltTypeInfoSInt,DltTypeInfoUInt, DltTypeInfoFloa, DltTypeInfoRawd, DltTypeInfoTrai, DltTypeInfoUtf8, DltTypeInfoStru  } DltTypeInfoDef;
 
     //! Get the byte offset of the parameter starting in the payload.
     /*!
@@ -181,6 +182,12 @@ protected:
 
 private:
 
+    //! Recursive worker of setArgument() (structure arguments contain nested arguments).
+    bool parseArgument(QByteArray &payload, unsigned int &offset, QDlt::DltEndiannessDef _endianess, int depth);
+
+    //! Logical value of a fixed point argument (log_v = phy_v * quantization + offset).
+    bool fixedPointValue(double &result) const;
+
     //! The endianness of the argument.
     QDlt::DltEndiannessDef endianness;
 
@@ -207,6 +214,18 @@ private:
       This is an optional parameter.
     */
     QString unit;
+
+    //! True if the argument carries fixed point information (integer types only).
+    bool fixedPoint;
+
+    //! Quantization of a fixed point argument.
+    float quantization;
+
+    //! Raw offset bytes of a fixed point argument (4, 8 or 16 bytes, message endianness).
+    QByteArray fixedPointOffset;
+
+    //! The entries of a structure argument.
+    std::vector<QDltArgument> members;
 };
 
 

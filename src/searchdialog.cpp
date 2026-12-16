@@ -853,6 +853,9 @@ int CSearchDialog::find()
     {
         return 1;
     }
+    // A previous successful search may still be highlighted. Clear that visible
+    // state when the new query has no match instead of leaving a stale result.
+    focusRow(-1);
     setStartLine(-1); // so we do not miss index 0 any longer ...
     return 0;
 }

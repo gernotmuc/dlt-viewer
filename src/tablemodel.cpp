@@ -487,9 +487,13 @@ int CTableModel::resolveGlobalIndexForRow(int row) const
 
 int CTableModel::setManualMarker(QList<unsigned long int> selectedRows, QColor hlcolor) //used in mainwindow
 {
-manualMarkerColor = hlcolor;
-this->selectedMarkerRows = selectedRows;
-return 0;
+    manualMarkerColor = hlcolor;
+    this->selectedMarkerRows = selectedRows;
+    // A marker changes only presentation data. Explicitly notify every visible
+    // cell so the background is repainted immediately after Ctrl+M / the table
+    // context-menu action, including when selection was cleared right after it.
+    refreshVisualData();
+    return 0;
 }
 
 int CTableModel::setMarker(long int lineindex, QColor hlcolor)

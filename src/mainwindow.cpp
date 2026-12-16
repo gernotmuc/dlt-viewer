@@ -3335,7 +3335,7 @@ void MainWindow::on_action_menuConfig_ECU_Add_triggered()
     QStringList UDPportListPreset = getAvailableUDPPorts();
 
     /* show ECU configuration dialog */
-    EcuDialog dlg;
+    EcuDialog dlg(this);
     EcuItem initItem;
     dlg.setSerialPortList();
     dlg.setData(initItem);
@@ -3417,9 +3417,8 @@ void MainWindow::on_action_menuConfig_ECU_Edit_triggered()
         EcuItem* ecuitem = (EcuItem*) list.at(0);
 
         /* show ECU configuration dialog */
-        EcuDialog dlg;
+        EcuDialog dlg(this);
         dlg.setSerialPortList();
-        dlg.setData(*ecuitem);
 
         /* Read settings for recent hostnames and ports */
         recentHostnames = QDltSettingsManager::getInstance()->value("other/recentHostnameList",hostnameListPreset).toStringList();
@@ -3443,6 +3442,7 @@ void MainWindow::on_action_menuConfig_ECU_Edit_triggered()
         dlg.setUDPPortList(recentUDPPorts);
         dlg.setNetworkIFList(ecuitem->getEthIF());
         dlg.setMulticastAddresses(recent_multicastAddresses);
+        dlg.setData(*ecuitem);
 
         if(dlg.exec())
         {
@@ -4764,6 +4764,11 @@ void MainWindow::writeDLTMessageToFile(const QByteArray& bufferHeader, std::stri
      if( ( ((outputfile.size()+sizeof(DltStorageHeader)+bufferHeader.size()+ payload.size())) > settings->fmaxFileSizeMB *1000*1000) )
       {
         createsplitfile();
+        // SplitTriggered() leaves the new file closed; reopen it, otherwise the message that triggered the split is lost
+        if(!outputfile.isOpen() && !outputfile.open(QIODevice::WriteOnly|QIODevice::Append))
+        {
+            qDebug() << "Failed opening WriteOnly after split" << outputfile.fileName();
+        }
       }
     }
 
@@ -4832,6 +4837,13 @@ void MainWindow::read(EcuItem* ecuitem)
                 quint32 sizeMsg = qmsg.checkMsgSize(dataPtr,dataSize,settings->supportDLTv2Decoding);
                 if(sizeMsg>0)
                 {
+                    qmsg.clear();
+                    if(qmsg.setMsg(QByteArray(dataPtr, sizeMsg), false, settings->supportDLTv2Decoding) &&
+                        qmsg.getType() == QDltMsg::DltTypeControl &&
+                        qmsg.getSubtype() == QDltMsg::DltControlResponse)
+                    {
+                        controlMessage_ReceiveControlMessage(ecuitem, qmsg);
+                    }
                     // DLT message found, write it with storage header
                     QByteArray empty;
                     if(settings->loggingOnlyFilteredMessages)
@@ -4880,14 +4892,6 @@ void MainWindow::read(EcuItem* ecuitem)
             }
             udpMessageCounter++;
 
-            /* analyse received message, check if DLT control message response */
-            /*if(qmsg.setMsg(data,false))
-            {
-                if ( (qmsg.getType()==QDltMsg::DltTypeControl) && (qmsg.getSubtype()==QDltMsg::DltControlResponse))
-                {
-                    controlMessage_ReceiveControlMessage(ecuitem,qmsg);
-                }
-            }*/
           }
           break;
       case EcuItem::INTERFACETYPE_SERIAL_DLT:

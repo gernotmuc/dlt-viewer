@@ -356,7 +356,7 @@ bool QDltFile::updateIndex()
 {
     QByteArray buf;
     qint64 pos = 0;
-    quint16 last_message_length = 0;
+    quint32 last_message_length = 0;
     quint8 version=1;
     qint64 lengthOffset=2;
     qint64 storageLength=0;
@@ -428,7 +428,7 @@ bool QDltFile::updateIndex()
         qint64 current_message_pos = 0;
         qint64 next_message_pos = 0;
         int counter_header = 0;
-        quint16 message_length = 0;
+        quint32 message_length = 0; // 16 bit LEN plus storage header size can exceed 65535
         quint16 dltMessageLengthOnly = 0; // message_length before the storage-header offset is added
         quint8 current_htyp = 0;
         qint64 file_size = files[numFile]->infile.size();

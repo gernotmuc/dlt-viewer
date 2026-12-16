@@ -26,3 +26,15 @@ TEST(CtrlPayload, parse) {
     EXPECT_EQ(ctx.traceStatus, '\xff');
     EXPECT_EQ(ctx.description, "Context of main dlt system manager");
 }
+
+TEST(CtrlPayload, parseGetDefaultLogLevel) {
+    // service id 0x04, then status (0 = ok), then log level (4 = info), see DltServiceGetDefaultLogLevelResponse
+    const auto data = QByteArray::fromHex("040000000004");
+
+    auto payload = qdlt::msg::payload::parse(data, false);
+
+    ASSERT_TRUE(std::holds_alternative<qdlt::msg::payload::GetDefaultLogLevel>(payload));
+    auto msg = std::get<qdlt::msg::payload::GetDefaultLogLevel>(payload);
+    EXPECT_EQ(msg.status, 0);
+    EXPECT_EQ(msg.logLevel, 4);
+}

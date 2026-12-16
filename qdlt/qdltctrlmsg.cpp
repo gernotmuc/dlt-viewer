@@ -117,8 +117,9 @@ Type parse(const QByteArray& data, bool isBigEndian)
         case DLT_SERVICE_ID_GET_DEFAULT_LOG_LEVEL:
         {
             GetDefaultLogLevel msg;
-            msg.logLevel = dltPayloadRead<int8_t>(dataPtr, length, isBigEndian);
+            /* wire order is status, then log level (DltServiceGetDefaultLogLevelResponse) */
             msg.status = dltPayloadRead<uint8_t>(dataPtr, length, isBigEndian);
+            msg.logLevel = dltPayloadRead<int8_t>(dataPtr, length, isBigEndian);
             return msg;
         }
         case DLT_SERVICE_ID_SET_LOG_LEVEL:

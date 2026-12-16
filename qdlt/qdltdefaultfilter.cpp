@@ -64,6 +64,12 @@ void QDltDefaultFilter::load(QString path)
     /* delete old filter list */
     clear();
 
+    if (qEnvironmentVariableIsSet("DLT_VIEWER_TEST_NO_DEFAULT_FILTERS"))
+    {
+        qInfo() << "Default filters disabled by DLT_VIEWER_TEST_NO_DEFAULT_FILTERS";
+        return;
+    }
+
     /* load directory recursive */
     loadDirectory(path);
 }

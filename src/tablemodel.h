@@ -59,6 +59,8 @@ public:
     int rowCount(const QModelIndex &parent = QModelIndex()) const;
     //! Return number of visible columns.
     int columnCount(const QModelIndex &parent = QModelIndex()) const;
+    //! Return the row currently highlighted by the product search dialog, or -1.
+    Q_INVOKABLE int searchHitRow() const;
 
     /* pointer to the current loaded file */
     QDltFile *qfile;

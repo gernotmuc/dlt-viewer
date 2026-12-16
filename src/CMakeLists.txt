@@ -22,6 +22,7 @@ add_executable(dlt-viewer
     main.cpp
     mainwindow.h
     mainwindow.cpp
+    mainwindow_testhooks.cpp
     project.h
     project.cpp
     ecudialog.h

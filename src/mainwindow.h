@@ -297,7 +297,32 @@ private:
 
     /* general functions */
 
-    void openSupportedFile(const QString& path);
+    Q_INVOKABLE void openSupportedFile(const QString& path);
+    Q_INVOKABLE bool setupTestUdpEcu(int port);
+    Q_INVOKABLE bool setupTestTcpEcu(int port);
+    Q_INVOKABLE bool showTestLiveConfig();
+    Q_INVOKABLE bool enableTestLiveAutoscroll();
+    Q_INVOKABLE bool showTestSelectedEcuSettings(int visibleMilliseconds);
+    Q_INVOKABLE bool exportConfigTreeCsv(const QString &filename);
+    Q_INVOKABLE bool showTestConfigExportMenu(int visibleMilliseconds);
+    Q_INVOKABLE bool showTestConfigExportDialog(const QString &filename, int visibleMilliseconds);
+    Q_INVOKABLE bool showTestLogSplitSettings(double maxFileSizeMB, int visibleMilliseconds);
+    Q_INVOKABLE bool showTestSaveAsDialog(const QString &filename, int visibleMilliseconds);
+    Q_INVOKABLE QString testLogFileState() const;
+    Q_INVOKABLE bool setTestLogSplit(bool enabled, double maxFileSizeMB);
+    Q_INVOKABLE bool selectTestConfigItem(const QString &ecuId, const QString &apid, const QString &ctid);
+    Q_INVOKABLE bool sendTestControlRequest(const QString &kind, int logLevel, int traceStatus);
+    Q_INVOKABLE bool showTestInjectionDialog(const QString &apid, const QString &ctid, const QString &serviceId,
+                                             const QString &data, bool binary, int visibleMilliseconds);
+    Q_INVOKABLE bool setTestEcuAutoReconnect(const QString &ecuId, bool enabled);
+    Q_INVOKABLE QString testConfigItemState(const QString &ecuId, const QString &apid, const QString &ctid) const;
+    Q_INVOKABLE QString testFilterState() const;
+    Q_INVOKABLE bool setTestFiltersEnabled(bool enabled);
+    Q_INVOKABLE bool setTestFilterChecked(int index, bool checked);
+    Q_INVOKABLE bool showTestAutoMarkSettings(bool fatalError, bool warn, bool marker, int visibleMilliseconds);
+    Q_INVOKABLE QString testAutoMarkState() const;
+    Q_INVOKABLE bool setTestAutoMark(bool fatalError, bool warn, bool marker);
+    Q_INVOKABLE bool saveTestFilters(const QString &filename);
 
     void getSelectedItems(EcuItem **ecuitem,ApplicationItem** appitem,ContextItem** conitem);
     void reloadLogFile(bool update=false, bool multithreaded = true);

@@ -312,6 +312,8 @@ void EcuDialog::setNetworkIFList(QString lastsetting)
         if(interfaces[num].type()!=1)
            ui->comboBoxNetworkIF->addItem(interfaces[num].humanReadableName());
     }
+    if(ui->comboBoxNetworkIF->findText(QStringLiteral("AnyIP")) < 0)
+        ui->comboBoxNetworkIF->addItem(QStringLiteral("AnyIP"));
     ui->comboBoxNetworkIF->setCurrentText(lastsetting);
 }
 
@@ -383,6 +385,7 @@ void EcuDialog::on_comboBoxInterface_currentIndexChanged(int index)
             ui->tabWidget->setTabEnabled(1,true);
             ui->tabWidget->setTabEnabled(2,false);
             ui->tabWidget->setTabEnabled(3,false);
+            ui->tabWidget->setCurrentIndex(1);
             ui->comboBoxNetworkIF->setVisible(false);
             ui->checkBoxMulticast->setVisible(false);
             ui->label_3->setText(QString("Hostname:"));
@@ -394,6 +397,7 @@ void EcuDialog::on_comboBoxInterface_currentIndexChanged(int index)
             ui->tabWidget->setTabEnabled(1,false);
             ui->tabWidget->setTabEnabled(2,true);
             ui->tabWidget->setTabEnabled(3,false);
+            ui->tabWidget->setCurrentIndex(2);
             ui->comboBoxNetworkIF->setVisible(true);
             ui->checkBoxMulticast->setVisible(true);
             ui->label_UDP_mcastadress->setToolTip(QString("Multicast IP address to subscribe to. \nSelect <none> for unicast."));

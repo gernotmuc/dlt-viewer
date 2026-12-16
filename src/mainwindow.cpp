@@ -6706,7 +6706,12 @@ void MainWindow::loadPlugins()
 
       PluginItem* item = new PluginItem(0,plugin);
 
-      plugin->setMode((QDltPlugin::Mode) QDltSettingsManager::getInstance()->value("plugin/pluginmodefor"+plugin->name(),QVariant(QDltPlugin::ModeDisable)).toInt());
+      const bool isTestRobot = plugin->name() == QStringLiteral("DLT Test Robot Plugin");
+      const QDltPlugin::Mode configuredPluginMode = (QDltPlugin::Mode) QDltSettingsManager::getInstance()->value(
+          "plugin/pluginmodefor" + plugin->name(), QVariant(QDltPlugin::ModeDisable)).toInt();
+      // DLT_VIEWER_TEST_ROBOT enables the Test Robot plugin for this run only (nothing is stored in the settings)
+      const bool enableTestRobot = isTestRobot && qEnvironmentVariableIsSet("DLT_VIEWER_TEST_ROBOT");
+      plugin->setMode(enableTestRobot ? QDltPlugin::ModeEnable : configuredPluginMode);
       qDebug() << "Load plugin" << plugin->name() << plugin->pluginVersion();
       if(plugin->isViewer())
       {
@@ -8332,16 +8337,21 @@ void MainWindow::on_action_menuConfig_Collapse_All_ECUs_triggered()
 void MainWindow::onActionMenuConfigSaveAllECUsTriggered()
 {
     QString filename = QFileDialog::getSaveFileName(this, tr("Save DLT Filters"), workingDirectory.getDltDirectory(), tr("Save APID/CTID list (*.csv);;All files (*.*)"));
+    exportConfigTreeCsv(filename);
+}
+
+bool MainWindow::exportConfigTreeCsv(const QString &filename)
+{
     QFile asciiFile(filename);
-    if(!asciiFile.open(QIODevice::WriteOnly))
-        return;
+    if(filename.isEmpty() || !asciiFile.open(QIODevice::WriteOnly))
+        return false;
 
     // go over ECU Items
     for(int num = 0; num < project.ecu->topLevelItemCount (); num++)
     {
         EcuItem *ecuitem = (EcuItem*)project.ecu->topLevelItem(num);
         if ( NULL == ecuitem)
-            return;
+            return false;
         asciiFile.write(QString("ECU;%1\n").arg(ecuitem->id).toLatin1().constData());
         // go over APIDs
         for(int numapp = 0; numapp < ecuitem->childCount(); numapp++)
@@ -8358,6 +8368,7 @@ void MainWindow::onActionMenuConfigSaveAllECUsTriggered()
             }
         }
     asciiFile.close();
+    return true;
 }
 
 

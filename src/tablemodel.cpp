@@ -55,6 +55,11 @@ CTableModel::CTableModel(const QString & /*data*/, QObject *parent)
      return DLT_VIEWER_COLUMN_COUNT+project->settings->showArguments;
  }
 
+ int CTableModel::searchHitRow() const
+ {
+     return static_cast<int>(searchhit);
+ }
+
 
  QVariant CTableModel::data(const QModelIndex &index, int role) const
  {

@@ -376,6 +376,22 @@ bool QDltFilterList::LoadFilter(QString _filename, bool replace){
 
     file.close();
 
+    for (QDltFilter *loadedFilter : loadedFilters)
+    {
+        if ((loadedFilter->enableRegexp_Appid || loadedFilter->enableRegexp_Context ||
+             loadedFilter->enableRegexp_Header || loadedFilter->enableRegexp_Payload) &&
+            !loadedFilter->compileRegexps())
+        {
+            lastLoadError = QString("Invalid regular expression in filter file: %1").arg(_filename);
+            qDebug() << lastLoadError;
+            for (QDltFilter *invalidFilter : loadedFilters)
+            {
+                delete invalidFilter;
+            }
+            return false;
+        }
+    }
+
     if(replace)
         clearFilter();
 

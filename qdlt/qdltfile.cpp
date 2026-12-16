@@ -663,11 +663,14 @@ bool QDltFile::checkFilter(QDltMsg &msg)
 
 QDltFilterList QDltFile::getFilterList() const
 {
+    // The copy must not run while the GUI thread clears/rebuilds the list
+    QMutexLocker locker(&mutexQDlt);
     return filterList;
 }
 
 void QDltFile::setFilterList(QDltFilterList &_filterList)
 {
+    QMutexLocker locker(&mutexQDlt);
     filterList = _filterList;
 }
 
@@ -1097,16 +1100,19 @@ int QDltFile::filteredGlobalIndexAt(int index) const
 
 void QDltFile::clearFilter()
 {
+    QMutexLocker locker(&mutexQDlt);
     filterList.clearFilter();
 }
 
 void QDltFile::addFilter(QDltFilter *_filter)
 {
+    QMutexLocker locker(&mutexQDlt);
     filterList.addFilter(_filter);
 }
 
 void QDltFile::updateSortedFilter()
 {
+    QMutexLocker locker(&mutexQDlt);
     filterList.updateSortedFilter();
 }
 

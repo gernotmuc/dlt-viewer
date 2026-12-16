@@ -28,7 +28,37 @@ extern "C"
 
 namespace {
 constexpr const char * const qDltTypeInfo[] = {"String", "Bool",    "SignedInteger", "UnsignedInteger",
-                              "Float",  "RawData", "TraceInfo",     "Utf8String"};
+                              "Float",  "RawData", "TraceInfo",     "Utf8String", "Structure"};
+
+// Maximum nesting of structure arguments accepted by the parser.
+constexpr int maxStructureDepth = 32;
+
+// Read an integer of 1, 2, 4 or 8 bytes in the given endianness.
+// 16 byte values are reduced to their low order 8 bytes.
+bool readInteger(const QByteArray &bytes, QDlt::DltEndiannessDef endianness, bool isSigned, long double &result)
+{
+    int size = bytes.size();
+    if(size != 1 && size != 2 && size != 4 && size != 8 && size != 16)
+        return false;
+    const bool little = (endianness == QDlt::DltEndiannessLittleEndian);
+    const int used = size > 8 ? 8 : size;
+    unsigned long long value = 0;
+    for(int i = 0; i < used; i++)
+    {
+        // little endian: low order bytes come first, big endian: they come last
+        const int index = little ? (used - 1 - i) : (size - used + i);
+        value = (value << 8) | static_cast<unsigned char>(bytes.at(index));
+    }
+    if(isSigned)
+    {
+        if(used < 8 && (value & (1ULL << (used * 8 - 1))))
+            value |= ~0ULL << (used * 8);
+        result = static_cast<long double>(static_cast<long long>(value));
+    }
+    else
+        result = static_cast<long double>(value);
+    return true;
+}
 }
 
 QDltArgument::QDltArgument()
@@ -76,6 +106,11 @@ QString QDltArgument::getTypeInfoString() const
 }
 
 bool QDltArgument::setArgument(QByteArray &payload,unsigned int &offset, QDlt::DltEndiannessDef _endianess)
+{
+    return parseArgument(payload, offset, _endianess, 0);
+}
+
+bool QDltArgument::parseArgument(QByteArray &payload,unsigned int &offset, QDlt::DltEndiannessDef _endianess, int depth)
 {
     unsigned short length=0,length2=0,length3=0;
 
@@ -132,14 +167,18 @@ bool QDltArgument::setArgument(QByteArray &payload,unsigned int &offset, QDlt::D
     {
         typeInfo = DltTypeInfoTrai;
     }
+    else if (dltType & DLT_TYPE_INFO_STRU)
+    {
+        typeInfo = DltTypeInfoStru;
+    }
     else
     {
         typeInfo = DltTypeInfoUnknown;
         return false;
     }
 
-    /* get length of string, raw data or trace info */
-    if(typeInfo == DltTypeInfoStrg || typeInfo == DltTypeInfoRawd || typeInfo == DltTypeInfoTrai || typeInfo == DltTypeInfoUtf8)
+    /* get length of string, raw data or trace info, or the number of structure entries */
+    if(typeInfo == DltTypeInfoStrg || typeInfo == DltTypeInfoRawd || typeInfo == DltTypeInfoTrai || typeInfo == DltTypeInfoUtf8 || typeInfo == DltTypeInfoStru)
     {
         if((unsigned int)payload.size()<(offset+sizeof(unsigned short)))
             return false;
@@ -180,11 +219,45 @@ bool QDltArgument::setArgument(QByteArray &payload,unsigned int &offset, QDlt::D
         }
     }
 
-    /* get fix point quantisation and offset */
+    /* get fix point quantisation and offset (only defined for integer types) */
     if(dltType & DLT_TYPE_INFO_FIXP)
     {
-        /* not supported yet */
-        return false;
+        if(typeInfo != DltTypeInfoSInt && typeInfo != DltTypeInfoUInt)
+            return false;
+
+        const unsigned int tyle = dltType & DLT_TYPE_INFO_TYLE;
+        const unsigned int offsetSize = (tyle <= DLT_TYLE_32BIT) ? 4 : (tyle == DLT_TYLE_64BIT) ? 8 : 16;
+        if((unsigned int)payload.size() < (offset + sizeof(float) + offsetSize))
+            return false;
+
+        unsigned int rawQuantization = *((unsigned int*) (payload.constData()+offset));
+        if(endianness != QDlt::DltEndiannessLittleEndian)
+            rawQuantization = DLT_SWAP_32(rawQuantization);
+        memcpy(&quantization, &rawQuantization, sizeof(float));
+        offset += sizeof(float);
+
+        fixedPointOffset = payload.mid(offset, offsetSize);
+        offset += offsetSize;
+        fixedPoint = true;
+    }
+
+    /* get the entries of a structure */
+    if(typeInfo == DltTypeInfoStru)
+    {
+        if(depth >= maxStructureDepth)
+            return false;
+
+        const unsigned int bodyStart = offset;
+        members.reserve(length < 64 ? length : 64);
+        for(unsigned int index = 0; index < length; index++)
+        {
+            QDltArgument member;
+            if(!member.parseArgument(payload, offset, endianness, depth + 1))
+                return false;
+            members.push_back(member);
+        }
+        data = payload.mid(bodyStart, static_cast<int>(offset - bodyStart));
+        return true;
     }
 
     /* get data */
@@ -328,6 +401,21 @@ bool QDltArgument::getArgument(QByteArray &payload, bool verboseMode) const
         case DltTypeInfoTrai:
             // dltType |= DLT_TYPE_INFO_TRAI;
             return false;
+        case DltTypeInfoStru:
+            {
+                if(members.size() > 0xFFFF)
+                    return false;
+                dltType |= DLT_TYPE_INFO_STRU;
+                payload += QByteArray((const char*)&dltType,sizeof(unsigned int));
+                const ushort count = static_cast<ushort>(members.size());
+                payload += QByteArray((const char*)&count,sizeof(ushort));
+                for(const QDltArgument &member : members)
+                {
+                    if(!member.getArgument(payload, true))
+                        return false;
+                }
+                return true;
+            }
         default:
             return false;
         }
@@ -388,8 +476,29 @@ void QDltArgument::clear()
     data.clear();
     name.clear();
     unit.clear();
+    fixedPoint = false;
+    quantization = 1.0f;
+    fixedPointOffset.clear();
+    members.clear();
     endianness = QDlt::DltEndiannessUnknown;
     dltType = 0;
+}
+
+bool QDltArgument::fixedPointValue(double &result) const
+{
+    if(!fixedPoint)
+        return false;
+
+    long double physical = 0;
+    long double offsetValue = 0;
+    if(!readInteger(data, endianness, typeInfo == DltTypeInfoSInt, physical))
+        return false;
+    if(!readInteger(fixedPointOffset, endianness, true, offsetValue))
+        return false;
+
+    // PRS_Dlt_00389: log_v = phy_v * quantization + offset
+    result = static_cast<double>(physical * static_cast<long double>(quantization) + offsetValue);
+    return true;
 }
 
 QString QDltArgument::toString(bool binary) const
@@ -404,6 +513,16 @@ QString QDltArgument::toString(bool binary) const
     switch(getTypeInfo()) {
     case DltTypeInfoUnknown:
         text += QString("?");
+        break;
+    case DltTypeInfoStru:
+        text += QString("{");
+        for(size_t index = 0; index < members.size(); index++)
+        {
+            if(index)
+                text += QString(", ");
+            text += members[index].toString();
+        }
+        text += QString("}");
         break;
     // Treat legacy ASCII-only and UTF-8 strings alike for compatibility.
     case DltTypeInfoStrg:
@@ -423,6 +542,14 @@ QString QDltArgument::toString(bool binary) const
             text += QString("?");
         break;
     case DltTypeInfoSInt:
+        {
+            double logical = 0;
+            if(fixedPointValue(logical))
+            {
+                text += QString::number(logical, 'g', 15);
+                break;
+            }
+        }
         switch(data.size())
         {
         case 1:
@@ -452,6 +579,14 @@ QString QDltArgument::toString(bool binary) const
 
         break;
     case DltTypeInfoUInt:
+        {
+            double logical = 0;
+            if(fixedPointValue(logical))
+            {
+                text += QString::number(logical, 'g', 15);
+                break;
+            }
+        }
         if ((dltType & DLT_TYPE_INFO_SCOD)==DLT_SCOD_BIN)
         {
             if((dltType & DLT_TYPE_INFO_TYLE)==DLT_TYLE_8BIT)

@@ -5,6 +5,7 @@ add_executable(test_qdlt
     test_qdltmsgwrapper.cpp
     test_qdltfile.cpp
     test_qdltpluginmanager.cpp
+    test_ecutree.cpp
 )
 target_link_libraries(
   test_qdlt

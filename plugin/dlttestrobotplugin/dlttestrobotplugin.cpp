@@ -324,13 +324,28 @@ void DltTestRobotPlugin::start()
         return ;
 
     tcpServer.setMaxPendingConnections(1);
-    if(tcpServer.listen(QHostAddress::Any,port)==true)
+
+    // The robot can open files, change filters and write files, so it listens on localhost only.
+    // Set DLT_VIEWER_TEST_ROBOT_LISTEN=any (or an IP address) to accept remote clients.
+    QHostAddress listenAddress(QHostAddress::LocalHost);
+    const QString requestedAddress = qEnvironmentVariable("DLT_VIEWER_TEST_ROBOT_LISTEN").trimmed();
+    if(requestedAddress.compare(QStringLiteral("any"), Qt::CaseInsensitive) == 0)
+    {
+        listenAddress = QHostAddress(QHostAddress::Any);
+    }
+    else if(!requestedAddress.isEmpty() && !listenAddress.setAddress(requestedAddress))
+    {
+        qDebug() << "DltTestRobot: invalid DLT_VIEWER_TEST_ROBOT_LISTEN" << requestedAddress << ", using localhost";
+        listenAddress = QHostAddress(QHostAddress::LocalHost);
+    }
+
+    if(tcpServer.listen(listenAddress,port)==true)
     {
         connect(&tcpServer, SIGNAL(newConnection()), this, SLOT(newConnection()));
 
         form->status("listening");
 
-        qDebug() << "DltTestRobot: listening" << port;
+        qDebug() << "DltTestRobot: listening" << listenAddress.toString() << port;
     }
     else
     {
